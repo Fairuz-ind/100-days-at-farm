@@ -32,7 +32,6 @@ jobs:
             <preference name="Orientation" value="landscape" />
             <preference name="Fullscreen" value="true" />
             <preference name="android-minSdkVersion" value="24" />
-            <preference name="BackgroundColor" value="0xff0a0c0b" />
             <platform name="android">
               <edit-config file="app/src/main/AndroidManifest.xml" mode="merge" target="/manifest/application">
                 <application android:usesCleartextTraffic="true" />
