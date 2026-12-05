@@ -1,0 +1,61 @@
+name: Build APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build
+        run: |
+          set -e
+          npx --yes cordova@13 create app com.seratusday.farm "100 Days at the Farm" --no-telemetry
+          cat > app/config.xml <<'XML'
+          <?xml version='1.0' encoding='utf-8'?>
+          <widget id="com.seratusday.farm" version="1.0.0" xmlns="http://www.w3.org/ns/widgets" xmlns:android="http://schemas.android.com/apk/res/android">
+            <name>100 Days at the Farm</name>
+            <content src="index.html" />
+            <access origin="*" />
+            <allow-navigation href="*" />
+            <preference name="scheme" value="http" />
+            <preference name="hostname" value="localhost" />
+            <preference name="Orientation" value="landscape" />
+            <preference name="Fullscreen" value="true" />
+            <preference name="android-minSdkVersion" value="24" />
+            <preference name="BackgroundColor" value="0xff0a0c0b" />
+            <platform name="android">
+              <edit-config file="app/src/main/AndroidManifest.xml" mode="merge" target="/manifest/application">
+                <application android:usesCleartextTraffic="true" />
+              </edit-config>
+              <config-file target="AndroidManifest.xml" parent="/manifest">
+                <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+                <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+              </config-file>
+            </platform>
+          </widget>
+          XML
+          sed -i 's/^          //' app/config.xml
+          rm -rf app/www/*
+          sed 's#<script>#<script src="cordova.js"></script>\n<script>#' index.html > app/www/index.html
+          cd app
+          npx --yes cordova@13 plugin add cordova-plugin-websocket-server@1.6.0 --nosave --no-telemetry
+          find plugins/cordova-plugin-websocket-server -name "*.gradle" -exec sed -i 's/jcenter()/mavenCentral()/' {} \;
+          npx --yes cordova@13 platform add android@14 --no-telemetry
+          find platforms/android -name "*websocket-server.gradle" -exec sed -i 's/jcenter()/mavenCentral()/' {} \;
+          npx --yes cordova@13 build android --debug --no-telemetry
+          cp "$(find platforms/android -name '*.apk' | head -1)" ../100-days-at-the-farm.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 100-days-at-the-farm-apk
+          path: 100-days-at-the-farm.apk
